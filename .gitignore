@@ -1,0 +1,35 @@
+# Dependencies
+node_modules/
+
+# Logs & temp
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.cache/
+tmp/
+
+# Test & coverage outputs
+coverage/
+*.lcov
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# OS generated files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editors & IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Python cache (if serving locally with Python)
+__pycache__/
+*.pyc

@@ -1,0 +1,29 @@
+{
+  "name": "pathwise-intelligent-route-planner",
+  "version": "1.0.0",
+  "description": "Intelligent Route Planner Using Graph Algorithms (Dijkstra, A*, Multi-Criteria Pareto Search) with live traffic, tolls, turn penalties, and EV/eco-friendly routing.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Vineeth",
+  "keywords": [
+    "graph-algorithms",
+    "route-planner",
+    "dijkstra",
+    "astar",
+    "pareto-optimal",
+    "multi-criteria-routing",
+    "turn-penalties",
+    "ev-routing",
+    "data-structures",
+    "visualization"
+  ],
+  "scripts": {
+    "check": "node -e \"import('node:fs').then(async({readdirSync,statSync})=>{const {execFileSync}=await import('node:child_process');const walk=d=>readdirSync(d).flatMap(f=>{const p=d+'/'+f;return statSync(p).isDirectory()?walk(p):p.endsWith('.js')?[p]:[]});const files=[...walk('src'),...walk('scripts'),...walk('tests')];for(const f of files){execFileSync(process.execPath,['--check',f],{stdio:'inherit'})}console.log('Syntax OK:',files.length,'files')})\"",
+    "test": "node --test tests/router.test.js",
+    "bench": "node scripts/benchmark.js",
+    "serve": "npx --yes serve . -l 4173"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
