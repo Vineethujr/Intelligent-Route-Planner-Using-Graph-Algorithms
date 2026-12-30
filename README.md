@@ -6,23 +6,15 @@
 
 An interactive, constraint-aware route planning system built with clean, zero-dependency JavaScript (ES Modules). **PathWise** models an urban road network as a **directed weighted multigraph with edge-based turn-penalty state expansion** and demonstrates classical graph routing algorithms (**Dijkstra**, **A\* Search**, and **Martins' Multi-Criteria Label-Setting Pareto Search**) under live dynamic constraints.
 
-## Quick Start (Single Command)
+## Quick Start
 
-With **Node.js ≥ 18** installed, run the entire app from the project folder in **one command**:
-
-```bash
-npm start
-```
-
-This starts a zero-dependency local HTTP server on `http://127.0.0.1:4173` (automatically switching to the next free port if busy) and opens it in your default browser.
-
-Want to run **syntax checks + unit tests + CLI benchmark + launch the app** all in one command?
-
-```bash
-npm run start:all
-```
-
-> New to the project? Follow the full setup from scratch in [How to Run Step by Step (From Creating the Environment)](#how-to-run-step-by-step-from-creating-the-environment).
+1. Install **Node.js ≥ 18** ([nodejs.org](https://nodejs.org/)).
+2. Clone/open this project folder in a terminal (no `npm install` needed).
+3. Run:
+   ```bash
+   npm start
+   ```
+   This starts the app and opens **http://127.0.0.1:4173** in your browser. Press `Ctrl + C` to stop.
 
 ## Key Features
 
@@ -118,113 +110,31 @@ Where $V_s$ is the edge-based state count (bounded by $E_{\text{dir}}$ when turn
     └── router.test.js          # 11 Node.js unit & optimality tests
 ```
 
-## How to Run Step by Step (From Creating the Environment)
+## How to Start the Project
 
-> **Zero-Dependency Note:** PathWise uses pure Node.js built-ins and standard browser ES Modules — **no Python `venv`, no `node_modules` packages, and no build step** are required.
+No `venv`, `npm install`, or build step is needed — only **Node.js ≥ 18**.
 
-### Step 1: Set Up Your Environment (Fresh Machine)
+1. **Install Node.js** (skip if already installed):
+   - Windows: `winget install OpenJS.NodeJS.LTS`
+   - macOS: `brew install node`
+   - Or download from [nodejs.org](https://nodejs.org/)
+2. **Open the project folder**:
+   ```bash
+   git clone https://github.com/<your-username>/<repo-name>.git
+   cd "<repo-name>"
+   ```
+3. **Start with one command**:
+   ```bash
+   npm start
+   ```
+   Your browser opens **http://127.0.0.1:4173** automatically. Press `Ctrl + C` to stop.
 
-Install **Node.js ≥ 18** (includes `npm`) and **Git**.
-
-- **Windows (PowerShell):**
-  ```powershell
-  winget install OpenJS.NodeJS.LTS
-  winget install Git.Git
-  ```
-  Close and reopen PowerShell after installing.
-
-- **macOS (Homebrew):**
-  ```bash
-  brew install node git
-  ```
-
-- **Linux (Ubuntu / Debian):**
-  ```bash
-  sudo apt update && sudo apt install -y git curl
-  curl -fsSL https://deb.nodesource.com/setup_lts.x | sudo -E bash -
-  sudo apt install -y nodejs
-  ```
-
-*(Optional — Isolated Node Environment with `nvm`)*: If you prefer managing an isolated Node version per project:
+**Other useful commands:**
 ```bash
-nvm install 22
-nvm use 22
+npm run start:all   # Check + test + benchmark + start app
+npm test            # Run unit tests (11 tests)
+npm run bench       # Run Dijkstra vs A* CLI benchmark
 ```
-
-Verify your environment is ready:
-```bash
-node --version   # Must be v18.0.0 or higher
-npm --version
-git --version
-```
-
-### Step 2: Clone or Open the Project
-
-```bash
-git clone https://github.com/<your-username>/<repo-name>.git
-cd "<repo-name>"
-```
-
-*(If you already have the folder locally, open your terminal inside the project root directory.)*
-
-### Step 3: Initialize Dependencies (No Installs Needed)
-
-PathWise has **zero** third-party packages, so `npm install` is **not required** (if you run it anyway, it completes cleanly without installing anything).
-
-### Step 4: Run the Project in a Single Command
-
-Choose whichever command fits what you need:
-
-```bash
-# Option 1: Launch the web app + auto-open browser
-npm start
-
-# Option 2: Run syntax checks + tests + benchmark + launch the web app
-npm run start:all
-
-# Option 3: Start the server without auto-opening a browser tab
-npm run serve
-```
-
-You should see:
-```text
-  PathWise — Intelligent Route Planner
-  Local:   http://127.0.0.1:4173
-  Stop:    Press Ctrl + C
-```
-
-If port `4173` is already in use, `scripts/start.js` automatically falls back to `4174`, `4175`, etc. You can also choose a custom port:
-- **PowerShell:** `$env:PORT=8080; npm start`
-- **macOS / Linux / Bash:** `PORT=8080 npm start`
-
-### Step 5: Optional Standalone Commands
-
-```bash
-npm run check   # Syntax-check all JavaScript ES modules
-npm test        # Run all 11 unit & optimality tests
-npm run bench   # Run Dijkstra vs A* CLI benchmark (6×6 to 18×18 grids)
-```
-
-*Alternative without Node server:* You can also serve the static UI with `python -m http.server 4173` (Windows) / `python3 -m http.server 4173` (macOS/Linux) or the **VS Code Live Server** extension. Do **not** double-click `index.html` directly because browsers block ES Module imports over `file://`.
-
-### Step 6: Explore the App
-
-1. **Route Planner tab**: Pick **Start**, optional **Via**, and **Destination** nodes (or click directly on the map). Switch objectives (**Fastest**, **Shortest**, **Cheapest**, **Eco-Friendly**, **Multi-Criteria**) and vehicle profiles (**Sedan**, **EV**, **Truck**).
-2. **Edit Live Constraints**: Click any **road segment** on the map to adjust its traffic level (`1.0×`–`3.5×`), close/reopen the road, or toggle a toll plaza — the route updates immediately.
-3. **Animate Search**: Select `Compare A* vs Dijkstra` and click **Animate** (or **Step**) above the map to watch the exploration waves side by side.
-4. **Pareto Lab tab**: Inspect the interactive Time vs Cost vs CO₂ scatter chart of non-dominated routes and click any card/bubble to preview it on the map.
-5. **Benchmark tab**: Choose a grid size (or **Full Suite**) and click **Run Benchmark** to see live bar charts and state-pruning statistics.
-
-### Stopping the Server
-
-Press `Ctrl + C` in the terminal running the server.
-
-### Troubleshooting
-
-- **`node` or `npm` is not recognized**: Reinstall Node.js LTS from Step 1 and reopen your terminal so `PATH` refreshes.
-- **Blank page or CORS/module error**: Open the app via `http://127.0.0.1:4173` (`npm start`), never by opening `file:///.../index.html`.
-- **Browser didn't open automatically**: Manually copy and open the `Local:` URL printed in the terminal.
-- **Custom port needed**: Use `$env:PORT=8080; npm start` (PowerShell) or `PORT=8080 npm start` (macOS/Linux).
 
 ## Deploying to GitHub Pages
 
