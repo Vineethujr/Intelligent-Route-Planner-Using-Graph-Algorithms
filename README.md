@@ -99,22 +99,104 @@ Where $V_s$ is the edge-based state count (bounded by $E_{\text{dir}}$ when turn
     └── router.test.js          # 11 Node.js unit & optimality tests
 ```
 
-## Running Locally
+## How to Run Step by Step
+
+> **Note:** This project has **zero external dependencies** and requires **no build step** or `npm install`.
+
+### Prerequisites
+- **Node.js ≥ 18** (for running syntax checks, unit tests, and the CLI benchmark)
+- A local static file server to run the web UI (choose any one):
+  - **Python 3** (recommended, pre-installed on most systems)
+  - **Node.js `npx serve`** (via `npm run serve`)
+  - **VS Code Live Server** extension
+- Any modern web browser (Chrome, Edge, Firefox, or Safari)
+
+### Step 1: Clone or Download the Repository
 
 ```bash
-# Syntax check all JavaScript modules
-npm run check
-
-# Run unit & optimality test suite (Node >= 18)
-npm test
-
-# Run empirical Dijkstra vs A* CLI benchmark
-npm run bench
-
-# Serve the interactive web app locally
-python -m http.server 4173
-# Open http://127.0.0.1:4173
+git clone https://github.com/<your-username>/<repo-name>.git
+cd "<repo-name>"
 ```
+
+If you already have the project folder locally, open a terminal (PowerShell, Command Prompt, Bash, or VS Code Terminal) inside the project root directory.
+
+### Step 2: Verify Prerequisites
+
+```bash
+node --version      # Should print v18.0.0 or higher
+python --version    # Optional — used to serve the web app (use python3 on macOS/Linux)
+```
+
+### Step 3: Run Syntax Checks (Optional)
+
+Verify all JavaScript ES modules parse cleanly:
+
+```bash
+npm run check
+```
+
+### Step 4: Run the Unit & Optimality Tests (Optional)
+
+Confirm Min-Heap behavior, heuristic admissibility, A\* vs Dijkstra optimality equivalence, live constraints, and Pareto non-dominance:
+
+```bash
+npm test
+```
+
+### Step 5: Run the CLI Benchmark (Optional)
+
+Compare Dijkstra and A\* across synthetic `6×6` to `18×18` urban grids:
+
+```bash
+npm run bench
+```
+
+### Step 6: Start the Local Web Server
+
+Because the app uses ES Modules (`<script type="module">`), **do not** double-click `index.html` (`file://` blocks module imports in browsers). Start a local HTTP server instead using **one** of these options:
+
+- **Option A — Python (Recommended)**
+  ```bash
+  # Windows (PowerShell / CMD)
+  python -m http.server 4173
+
+  # macOS / Linux
+  python3 -m http.server 4173
+  ```
+- **Option B — Node.js (`npm run serve`)**
+  ```bash
+  npm run serve
+  ```
+- **Option C — VS Code Live Server**
+  Right-click `index.html` in VS Code and select **Open with Live Server**.
+
+### Step 7: Open the App in Your Browser
+
+Navigate to:
+
+```text
+http://127.0.0.1:4173
+```
+
+*(If using VS Code Live Server, it opens automatically — typically at `http://127.0.0.1:5500`.)*
+
+### Step 8: Explore the Features
+
+1. **Route Planner tab**: Pick **Start**, optional **Via**, and **Destination** nodes (or click directly on the map). Switch objectives (**Fastest**, **Shortest**, **Cheapest**, **Eco-Friendly**, **Multi-Criteria**) and vehicle profiles (**Sedan**, **EV**, **Truck**).
+2. **Edit Live Constraints**: Click any **road segment** on the map to adjust its traffic level (`1.0×`–`3.5×`), close/reopen the road, or toggle a toll plaza — the route updates immediately.
+3. **Animate Search**: Select `Compare A* vs Dijkstra` and click **Animate** (or **Step**) above the map to watch the exploration waves side by side.
+4. **Pareto Lab tab**: Inspect the interactive Time vs Cost vs CO₂ scatter chart of non-dominated routes and click any card/bubble to preview it on the map.
+5. **Benchmark tab**: Choose a grid size (or **Full Suite**) and click **Run Benchmark** to see live bar charts and state-pruning statistics.
+
+### Stopping the Server
+
+Press `Ctrl + C` in the terminal running the server.
+
+### Troubleshooting
+
+- **Blank page or CORS/module error**: Make sure you opened `http://127.0.0.1:4173` via a local server rather than `file:///.../index.html`.
+- **Port `4173` already in use**: Start Python on another port, e.g. `python -m http.server 8080`, then open `http://127.0.0.1:8080`.
+- **`python` not found on macOS/Linux**: Use `python3 -m http.server 4173` or `npm run serve`.
 
 ## Deploying to GitHub Pages
 
