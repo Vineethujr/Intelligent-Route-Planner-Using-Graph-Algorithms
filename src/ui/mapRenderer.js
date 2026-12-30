@@ -100,6 +100,9 @@ export class MapRenderer {
       astarExplored: [],
       dijkstraExplored: [],
       showTraceMode: 'none', // 'none' | 'astar' | 'dijkstra' | 'compare'
+      isAnimatingTrace: false,
+      routeRevealProgress: 1, // 0..1 progressive reveal of optimal route
+      traceHeadTime: 0,
     };
 
     this._animFrame = null;
@@ -317,21 +320,21 @@ export class MapRenderer {
     // 3. Stylized Terrain / Zones (River + Eco Greenway + Downtown block)
     this._drawBackdropFeatures(ctx, p);
 
-    // 4. Algorithm exploration frontier waves (behind active route)
-    this._drawExplorationWaves(ctx, p);
-
-    // 5. Base Road Network (Casing + Fill + Traffic + One-Way Arrows)
+    // 4. Base Road Network (Casing + Fill + Traffic + One-Way Arrows)
     this._drawRoads(ctx, p);
 
+    // 5. Algorithm exploration frontier waves (drawn OVER base roads so settled edges & frontier are clearly visible)
+    this._drawExplorationWaves(ctx, p);
+
     // 6. Optional secondary route overlay (for A* vs Dijkstra comparison)
-    if (this.state.secondaryRoute?.found) {
-      this._drawRoutePath(ctx, this.state.secondaryRoute, '#64748b', true);
+    if (this.state.secondaryRoute?.found && !this.state.isAnimatingTrace) {
+      this._drawRoutePath(ctx, this.state.secondaryRoute, '#64748b', true, this.state.routeRevealProgress);
     }
 
-    // 7. Primary Active Optimal Route (Glow + Directional animated chevrons)
+    // 7. Primary Active Optimal Route (hidden while actively searching, draws in smoothly on completion)
     const objColor = OBJECTIVE_META[this.state.objective]?.color || '#2563eb';
-    if (this.state.activeRoute?.found) {
-      this._drawRoutePath(ctx, this.state.activeRoute, objColor, false);
+    if (this.state.activeRoute?.found && !this.state.isAnimatingTrace && this.state.routeRevealProgress > 0) {
+      this._drawRoutePath(ctx, this.state.activeRoute, objColor, false, this.state.routeRevealProgress);
     }
 
     // 8. Highlighted single step edge from Directions list hover/click
@@ -355,7 +358,7 @@ export class MapRenderer {
 
     // 9. Toll badges, closed road markers, and turn penalty callouts
     this._drawRoadBadges(ctx, p);
-    if (this.state.activeRoute?.found && this.state.turnPenaltiesEnabled) {
+    if (this.state.activeRoute?.found && this.state.turnPenaltiesEnabled && !this.state.isAnimatingTrace && this.state.routeRevealProgress >= 0.99) {
       this._drawTurnPenaltyMarkers(ctx, p, this.state.activeRoute);
     }
 
@@ -432,56 +435,121 @@ export class MapRenderer {
     const mode = this.state.showTraceMode;
     if (mode === 'none') return;
 
-    const drawNodeSet = (traceList, fillColor, strokeColor, maxR) => {
-      const seen = new Set();
-      traceList.forEach((item, idx) => {
-        if (seen.has(item.nodeId)) return;
-        seen.add(item.nodeId);
+    const drawWave = (traceList, opts) => {
+      if (!traceList || traceList.length === 0) return;
+
+      const drawnEdges = new Set();
+      const drawnNodes = new Set();
+
+      // 1. Draw all settled edges first (crisp tree showing explored branches)
+      ctx.save();
+      ctx.strokeStyle = opts.edgeColor;
+      ctx.lineWidth = opts.edgeWidth;
+      ctx.lineCap = 'round';
+      for (let i = 0; i < traceList.length; i += 1) {
+        const item = traceList[i];
+        if (!item.edgeId || drawnEdges.has(item.edgeId)) continue;
+        drawnEdges.add(item.edgeId);
+        const edge = this.network.getEdge(item.edgeId);
+        if (!edge) continue;
+        const fromNode = this.network.getNode(edge.from);
+        const toNode = this.network.getNode(edge.to);
+        if (!fromNode || !toNode) continue;
+        const a = this.worldToScreen(fromNode.x, fromNode.y);
+        const b = this.worldToScreen(toNode.x, toNode.y);
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // 2. Draw settled node halos with stable radius (never shrinks when list grows)
+      const baseR = opts.nodeRadius * Math.min(this.zoom, 1.3);
+      for (let i = 0; i < traceList.length; i += 1) {
+        const item = traceList[i];
+        if (drawnNodes.has(item.nodeId)) continue;
+        drawnNodes.add(item.nodeId);
         const node = this.network.getNode(item.nodeId);
-        if (!node) return;
+        if (!node) continue;
         const pos = this.worldToScreen(node.x, node.y);
-        const ageRatio = idx / Math.max(1, traceList.length);
-        const r = maxR * (0.78 + ageRatio * 0.35);
 
         ctx.save();
-        ctx.fillStyle = fillColor;
-        ctx.strokeStyle = strokeColor;
-        ctx.lineWidth = 1.5;
+        ctx.fillStyle = opts.fillColor;
+        ctx.strokeStyle = opts.strokeColor;
+        ctx.lineWidth = 1.6;
         ctx.beginPath();
-        ctx.arc(pos.x, pos.y, r, 0, Math.PI * 2);
+        ctx.arc(pos.x, pos.y, baseR, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
-
-        // Draw settled edge line
-        if (item.edgeId) {
-          const edge = this.network.getEdge(item.edgeId);
-          if (edge) {
-            const fromP = this.worldToScreen(this.network.getNode(edge.from).x, this.network.getNode(edge.from).y);
-            ctx.beginPath();
-            ctx.moveTo(fromP.x, fromP.y);
-            ctx.lineTo(pos.x, pos.y);
-            ctx.stroke();
-          }
-        }
         ctx.restore();
-      });
+      }
+
+      // 3. Highlight the active frontier head (latest settled edge + pulsing node ring)
+      if (this.state.isAnimatingTrace) {
+        const head = traceList[traceList.length - 1];
+        const headNode = head ? this.network.getNode(head.nodeId) : null;
+        if (headNode) {
+          const pos = this.worldToScreen(headNode.x, headNode.y);
+          const pulse = 1 + 0.35 * Math.sin(this._animTime * 9);
+
+          // Highlight latest settled edge brightly
+          if (head.edgeId) {
+            const he = this.network.getEdge(head.edgeId);
+            if (he) {
+              const fn = this.network.getNode(he.from);
+              const tn = this.network.getNode(he.to);
+              if (fn && tn) {
+                const a = this.worldToScreen(fn.x, fn.y);
+                const b = this.worldToScreen(tn.x, tn.y);
+                ctx.save();
+                ctx.strokeStyle = opts.headColor;
+                ctx.lineWidth = opts.edgeWidth + 2.4;
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.moveTo(a.x, a.y);
+                ctx.lineTo(b.x, b.y);
+                ctx.stroke();
+                ctx.restore();
+              }
+            }
+          }
+
+          // Pulsing expanding ring on frontier head
+          ctx.save();
+          ctx.strokeStyle = opts.headColor;
+          ctx.fillStyle = opts.headFill;
+          ctx.lineWidth = 2.6;
+          ctx.beginPath();
+          ctx.arc(pos.x, pos.y, (baseR + 5) * pulse, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
     };
 
     if (mode === 'dijkstra' || mode === 'compare') {
-      drawNodeSet(
-        this.state.dijkstraExplored,
-        p.dark ? 'rgba(148, 163, 184, 0.16)' : 'rgba(100, 116, 139, 0.16)',
-        p.dark ? 'rgba(148, 163, 184, 0.42)' : 'rgba(100, 116, 139, 0.40)',
-        20 * Math.min(this.zoom, 1.3),
-      );
+      drawWave(this.state.dijkstraExplored, {
+        fillColor: p.dark ? 'rgba(148, 163, 184, 0.22)' : 'rgba(100, 116, 139, 0.22)',
+        strokeColor: p.dark ? 'rgba(148, 163, 184, 0.72)' : 'rgba(71, 85, 105, 0.65)',
+        edgeColor: p.dark ? 'rgba(148, 163, 184, 0.42)' : 'rgba(71, 85, 105, 0.36)',
+        edgeWidth: 3.0,
+        nodeRadius: 19,
+        headColor: p.dark ? '#cbd5e1' : '#475569',
+        headFill: p.dark ? 'rgba(203, 213, 225, 0.22)' : 'rgba(71, 85, 105, 0.18)',
+      });
     }
     if (mode === 'astar' || mode === 'compare') {
-      drawNodeSet(
-        this.state.astarExplored,
-        p.dark ? 'rgba(59, 130, 246, 0.22)' : 'rgba(37, 99, 235, 0.18)',
-        p.dark ? 'rgba(96, 165, 250, 0.65)' : 'rgba(37, 99, 235, 0.58)',
-        15 * Math.min(this.zoom, 1.3),
-      );
+      drawWave(this.state.astarExplored, {
+        fillColor: p.dark ? 'rgba(59, 130, 246, 0.28)' : 'rgba(37, 99, 235, 0.24)',
+        strokeColor: p.dark ? 'rgba(96, 165, 250, 0.85)' : 'rgba(37, 99, 235, 0.78)',
+        edgeColor: p.dark ? 'rgba(96, 165, 250, 0.58)' : 'rgba(37, 99, 235, 0.52)',
+        edgeWidth: 3.4,
+        nodeRadius: 13.5,
+        headColor: p.dark ? '#60a5fa' : '#1d4ed8',
+        headFill: p.dark ? 'rgba(59, 130, 246, 0.32)' : 'rgba(37, 99, 235, 0.24)',
+      });
     }
   }
 
@@ -591,12 +659,41 @@ export class MapRenderer {
     }
   }
 
-  _drawRoutePath(ctx, route, color, isSecondary) {
+  _drawRoutePath(ctx, route, color, isSecondary, revealProgress = 1) {
     if (!route?.nodes || route.nodes.length < 2) return;
-    const pts = route.nodes.map((id) => {
+    const rawPts = route.nodes.map((id) => {
       const n = this.network.getNode(id);
       return this.worldToScreen(n.x, n.y);
     });
+
+    // Clip polyline smoothly along cumulative length for draw-in reveal animation
+    const clampedProgress = Math.max(0, Math.min(1, revealProgress));
+    let pts = rawPts;
+    if (clampedProgress < 0.999) {
+      let totalLen = 0;
+      const segLens = [];
+      for (let i = 0; i < rawPts.length - 1; i += 1) {
+        const l = Math.hypot(rawPts[i + 1].x - rawPts[i].x, rawPts[i + 1].y - rawPts[i].y);
+        segLens.push(l);
+        totalLen += l;
+      }
+      const targetLen = totalLen * clampedProgress;
+      let acc = 0;
+      pts = [rawPts[0]];
+      for (let i = 0; i < segLens.length; i += 1) {
+        if (acc + segLens[i] >= targetLen) {
+          const frac = segLens[i] > 0 ? (targetLen - acc) / segLens[i] : 0;
+          pts.push({
+            x: rawPts[i].x + (rawPts[i + 1].x - rawPts[i].x) * frac,
+            y: rawPts[i].y + (rawPts[i + 1].y - rawPts[i].y) * frac,
+          });
+          break;
+        }
+        pts.push(rawPts[i + 1]);
+        acc += segLens[i];
+      }
+      if (pts.length < 2) return;
+    }
 
     ctx.save();
     ctx.lineCap = 'round';

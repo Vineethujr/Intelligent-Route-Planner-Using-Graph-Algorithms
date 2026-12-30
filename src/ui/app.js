@@ -73,6 +73,7 @@ const state = {
   traceIndex: 0,
   isPlaying: false,
   playTimer: null,
+  revealAnimFrame: null,
   traceVisible: false,
   activeView: 'planner',
 };
@@ -283,44 +284,125 @@ function getActivePrimaryRoute() {
     : state.activeComparison.astar;
 }
 
+function getActiveTraceMaxLen() {
+  if (!state.activeComparison) return 0;
+  const aLen = state.activeComparison.astar.trace?.length || 0;
+  const dLen = state.activeComparison.dijkstra.trace?.length || 0;
+  if (state.algorithm === 'astar') return aLen;
+  if (state.algorithm === 'dijkstra') return dLen;
+  return Math.max(aLen, dLen);
+}
+
+function setPlayButtonVisual(playing) {
+  els.btnPlayLabel.textContent = playing ? 'Pause' : 'Animate';
+  const svg = els.btnPlay.querySelector('svg');
+  if (svg) {
+    svg.innerHTML = playing
+      ? '<rect x="4" y="3.5" width="3.6" height="11" rx="0.8"/><rect x="10.4" y="3.5" width="3.6" height="11" rx="0.8"/>'
+      : '<path d="M5 3.5l10 5.5-10 5.5V3.5z"/>';
+  }
+}
+
+function cancelRouteReveal() {
+  if (state.revealAnimFrame) {
+    cancelAnimationFrame(state.revealAnimFrame);
+    state.revealAnimFrame = null;
+  }
+}
+
+function animateRouteReveal(durationMs = 650) {
+  cancelRouteReveal();
+  const start = performance.now();
+  mapRenderer.setState({ isAnimatingTrace: false, routeRevealProgress: 0 });
+  const tick = (now) => {
+    const t = Math.min(1, (now - start) / durationMs);
+    // Smooth ease-out cubic
+    const eased = 1 - Math.pow(1 - t, 3);
+    mapRenderer.setState({ routeRevealProgress: eased });
+    if (t < 1) {
+      state.revealAnimFrame = requestAnimationFrame(tick);
+    } else {
+      state.revealAnimFrame = null;
+    }
+  };
+  state.revealAnimFrame = requestAnimationFrame(tick);
+}
+
 function stopPlayback() {
   state.isPlaying = false;
   if (state.playTimer) {
+    clearTimeout(state.playTimer);
     clearInterval(state.playTimer);
     state.playTimer = null;
   }
-  els.btnPlayLabel.textContent = 'Animate';
+  cancelRouteReveal();
+  setPlayButtonVisual(false);
 }
 
-function updateTraceOverlay() {
+function advanceIndexToNextVisualChange(fromIndex, maxLen) {
+  const aTrace = state.activeComparison?.astar.trace || [];
+  const dTrace = state.activeComparison?.dijkstra.trace || [];
+  const seenAEdges = new Set();
+  const seenANodes = new Set();
+  const seenDEdges = new Set();
+  const seenDNodes = new Set();
+
+  for (let i = 0; i < fromIndex; i += 1) {
+    if ((state.algorithm === 'astar' || state.algorithm === 'compare') && aTrace[i]) {
+      seenANodes.add(aTrace[i].nodeId);
+      if (aTrace[i].edgeId) seenAEdges.add(aTrace[i].edgeId);
+    }
+    if ((state.algorithm === 'dijkstra' || state.algorithm === 'compare') && dTrace[i]) {
+      seenDNodes.add(dTrace[i].nodeId);
+      if (dTrace[i].edgeId) seenDEdges.add(dTrace[i].edgeId);
+    }
+  }
+
+  for (let j = fromIndex; j < maxLen; j += 1) {
+    let changed = false;
+    if ((state.algorithm === 'astar' || state.algorithm === 'compare') && aTrace[j]) {
+      if (!seenANodes.has(aTrace[j].nodeId) || (aTrace[j].edgeId && !seenAEdges.has(aTrace[j].edgeId))) {
+        changed = true;
+      }
+    }
+    if ((state.algorithm === 'dijkstra' || state.algorithm === 'compare') && dTrace[j]) {
+      if (!seenDNodes.has(dTrace[j].nodeId) || (dTrace[j].edgeId && !seenDEdges.has(dTrace[j].edgeId))) {
+        changed = true;
+      }
+    }
+    if (changed) return j + 1;
+  }
+  return maxLen;
+}
+
+function updateTraceOverlay(forceComplete = false, deferReveal = false) {
+  const maxLen = getActiveTraceMaxLen();
   if (!state.traceVisible || !state.activeComparison) {
     mapRenderer.setState({
       showTraceMode: 'none',
       astarExplored: [],
       dijkstraExplored: [],
+      isAnimatingTrace: false,
+      routeRevealProgress: 1,
     });
-    const maxLen = state.activeComparison
-      ? Math.max(state.activeComparison.astar.trace.length, state.activeComparison.dijkstra.trace.length)
-      : 0;
     els.traceProgress.textContent = `0 / ${maxLen}`;
     return;
   }
 
   const aTrace = state.activeComparison.astar.trace || [];
   const dTrace = state.activeComparison.dijkstra.trace || [];
-  const maxLen = state.algorithm === 'astar'
-    ? aTrace.length
-    : state.algorithm === 'dijkstra'
-      ? dTrace.length
-      : Math.max(aTrace.length, dTrace.length);
-
   const idx = Math.min(state.traceIndex, maxLen);
+  const done = forceComplete || idx >= maxLen;
+
   els.traceProgress.textContent = `${idx} / ${maxLen}`;
 
   mapRenderer.setState({
     showTraceMode: state.algorithm,
     astarExplored: aTrace.slice(0, idx),
     dijkstraExplored: dTrace.slice(0, idx),
+    isAnimatingTrace: !done,
+    ...(done && !deferReveal ? { routeRevealProgress: 1 } : {}),
+    ...(!done ? { routeRevealProgress: 0 } : {}),
   });
 }
 
@@ -349,9 +431,7 @@ function recomputeAll(clearPreview = true) {
   );
 
   // Clamp or reset trace
-  const aLen = state.activeComparison.astar.trace.length;
-  const dLen = state.activeComparison.dijkstra.trace.length;
-  const maxLen = Math.max(aLen, dLen);
+  const maxLen = getActiveTraceMaxLen();
   state.traceIndex = state.traceVisible ? maxLen : 0;
 
   const primary = getActivePrimaryRoute();
@@ -888,50 +968,83 @@ function bindEvents() {
       return;
     }
     if (!state.activeComparison) return;
-    const maxLen = state.algorithm === 'astar'
-      ? state.activeComparison.astar.trace.length
-      : state.algorithm === 'dijkstra'
-        ? state.activeComparison.dijkstra.trace.length
-        : Math.max(state.activeComparison.astar.trace.length, state.activeComparison.dijkstra.trace.length);
+    const maxLen = getActiveTraceMaxLen();
     if (maxLen === 0) return;
 
+    state.paretoPreviewRoute = null;
+    state.selectedParetoId = null;
+    mapRenderer.setState({
+      activeRoute: getActivePrimaryRoute(),
+      secondaryRoute: state.algorithm === 'compare' ? state.activeComparison.dijkstra : null,
+      objective: state.objective,
+    });
+
+    cancelRouteReveal();
     state.traceVisible = true;
     if (state.traceIndex >= maxLen) state.traceIndex = 0;
     state.isPlaying = true;
-    els.btnPlayLabel.textContent = 'Pause';
+    setPlayButtonVisual(true);
+
+    // Ensure first frame immediately highlights the starting node
+    if (state.traceIndex === 0) {
+      state.traceIndex = 1;
+    }
     updateTraceOverlay();
 
-    state.playTimer = setInterval(() => {
-      state.traceIndex += 1;
-      updateTraceOverlay();
-      if (state.traceIndex >= maxLen) {
-        stopPlayback();
+    // Count visual steps so animation stays brisk (~2.8–4.2s) regardless of state multiplicity
+    const scheduleNextTick = () => {
+      if (!state.isPlaying) return;
+      const nextIdx = advanceIndexToNextVisualChange(state.traceIndex, maxLen);
+      state.traceIndex = nextIdx;
+      const finished = state.traceIndex >= maxLen;
+      updateTraceOverlay(false, finished);
+
+      if (finished) {
+        state.isPlaying = false;
+        state.playTimer = null;
+        setPlayButtonVisual(false);
+        animateRouteReveal(680);
+      } else {
+        // Slightly snappier pace when many steps remain
+        const delayMs = maxLen > 70 ? 75 : maxLen > 35 ? 105 : 145;
+        state.playTimer = setTimeout(scheduleNextTick, delayMs);
       }
-    }, 95);
+    };
+
+    const firstDelay = maxLen > 70 ? 85 : maxLen > 35 ? 115 : 155;
+    state.playTimer = setTimeout(scheduleNextTick, firstDelay);
   });
 
   els.btnStep.addEventListener('click', () => {
     stopPlayback();
     if (!state.activeComparison) return;
+    const maxLen = getActiveTraceMaxLen();
+    if (maxLen === 0) return;
     state.traceVisible = true;
-    const maxLen = Math.max(state.activeComparison.astar.trace.length, state.activeComparison.dijkstra.trace.length);
-    state.traceIndex = Math.min(maxLen, state.traceIndex + 1);
-    updateTraceOverlay();
+    if (state.traceIndex >= maxLen) state.traceIndex = 0;
+    state.traceIndex = state.traceIndex === 0 ? 1 : advanceIndexToNextVisualChange(state.traceIndex, maxLen);
+    const finished = state.traceIndex >= maxLen;
+    updateTraceOverlay(false, finished);
+    if (finished) {
+      animateRouteReveal(520);
+    }
   });
 
   els.btnShowFull.addEventListener('click', () => {
     stopPlayback();
     if (!state.activeComparison) return;
+    const maxLen = getActiveTraceMaxLen();
     state.traceVisible = true;
-    state.traceIndex = Math.max(state.activeComparison.astar.trace.length, state.activeComparison.dijkstra.trace.length);
-    updateTraceOverlay();
+    state.traceIndex = maxLen;
+    updateTraceOverlay(true);
+    mapRenderer.setState({ isAnimatingTrace: false, routeRevealProgress: 1 });
   });
 
   els.btnClearTrace.addEventListener('click', () => {
     stopPlayback();
     state.traceVisible = false;
     state.traceIndex = 0;
-    updateTraceOverlay();
+    updateTraceOverlay(true);
   });
 
   // Zoom Controls
