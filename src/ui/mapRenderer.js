@@ -834,7 +834,15 @@ export class MapRenderer {
   }
 
   _drawNodes(ctx, p) {
-    const activeNodes = new Set(this.state.activeRoute?.nodes || []);
+    const activeNodes = new Set();
+    if (this.state.activeRoute?.nodes && !this.state.isAnimatingTrace) {
+      const nodes = this.state.activeRoute.nodes;
+      const reveal = Math.max(0, Math.min(1, this.state.routeRevealProgress));
+      const maxNodeIdx = reveal >= 0.999 ? nodes.length - 1 : Math.floor(reveal * (nodes.length - 1));
+      for (let i = 0; i <= maxNodeIdx; i += 1) {
+        activeNodes.add(nodes[i]);
+      }
+    }
 
     for (const node of this.network.nodes.values()) {
       const pos = this.worldToScreen(node.x, node.y);
