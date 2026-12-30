@@ -83,7 +83,7 @@ Synthetic urban grid benchmarks (`6×6` to `18×18`) comparing Dijkstra vs A\* e
 ```text
 ├── .github/
 │   ├── ISSUE_TEMPLATE/         # Bug report & feature request templates
-│   └── workflows/              # CI tests & GitHub Pages deployment
+│   └── workflows/              # GitHub Actions CI tests
 ├── Screenshot/                 # App screenshots used in README
 ├── scripts/
 │   ├── start.js                # Zero-dependency single-command server
@@ -110,12 +110,6 @@ Synthetic urban grid benchmarks (`6×6` to `18×18`) comparing Dijkstra vs A\* e
 ```
 
 ---
-
-## Deploying to GitHub Pages
-
-1. Push this repository to the `main` branch on GitHub.
-2. Go to **Settings → Pages → Build and deployment** and set **Source** to **GitHub Actions**.
-3. The workflow at [`.github/workflows/pages.yml`](./.github/workflows/pages.yml) deploys the app automatically.
 
 ## Contributing & License
 
