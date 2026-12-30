@@ -6,6 +6,24 @@
 
 An interactive, constraint-aware route planning system built with clean, zero-dependency JavaScript (ES Modules). **PathWise** models an urban road network as a **directed weighted multigraph with edge-based turn-penalty state expansion** and demonstrates classical graph routing algorithms (**Dijkstra**, **A\* Search**, and **Martins' Multi-Criteria Label-Setting Pareto Search**) under live dynamic constraints.
 
+## Quick Start (Single Command)
+
+With **Node.js ≥ 18** installed, run the entire app from the project folder in **one command**:
+
+```bash
+npm start
+```
+
+This starts a zero-dependency local HTTP server on `http://127.0.0.1:4173` (automatically switching to the next free port if busy) and opens it in your default browser.
+
+Want to run **syntax checks + unit tests + CLI benchmark + launch the app** all in one command?
+
+```bash
+npm run start:all
+```
+
+> New to the project? Follow the full setup from scratch in [How to Run Step by Step (From Creating the Environment)](#how-to-run-step-by-step-from-creating-the-environment).
+
 ## Key Features
 
 - **5 Routing Objectives**
@@ -94,93 +112,102 @@ Where $V_s$ is the edge-based state count (bounded by $E_{\text{dir}}$ when turn
 │       ├── charts.js           # Responsive SVG Pareto scatter & benchmark bar charts
 │       └── app.js              # UI controller, edge editor, playback & tabs
 ├── scripts/
+│   ├── start.js                # Single-command local server + browser auto-launcher
 │   └── benchmark.js            # CLI benchmark runner
 └── tests/
     └── router.test.js          # 11 Node.js unit & optimality tests
 ```
 
-## How to Run Step by Step
+## How to Run Step by Step (From Creating the Environment)
 
-> **Note:** This project has **zero external dependencies** and requires **no build step** or `npm install`.
+> **Zero-Dependency Note:** PathWise uses pure Node.js built-ins and standard browser ES Modules — **no Python `venv`, no `node_modules` packages, and no build step** are required.
 
-### Prerequisites
-- **Node.js ≥ 18** (for running syntax checks, unit tests, and the CLI benchmark)
-- A local static file server to run the web UI (choose any one):
-  - **Python 3** (recommended, pre-installed on most systems)
-  - **Node.js `npx serve`** (via `npm run serve`)
-  - **VS Code Live Server** extension
-- Any modern web browser (Chrome, Edge, Firefox, or Safari)
+### Step 1: Set Up Your Environment (Fresh Machine)
 
-### Step 1: Clone or Download the Repository
+Install **Node.js ≥ 18** (includes `npm`) and **Git**.
+
+- **Windows (PowerShell):**
+  ```powershell
+  winget install OpenJS.NodeJS.LTS
+  winget install Git.Git
+  ```
+  Close and reopen PowerShell after installing.
+
+- **macOS (Homebrew):**
+  ```bash
+  brew install node git
+  ```
+
+- **Linux (Ubuntu / Debian):**
+  ```bash
+  sudo apt update && sudo apt install -y git curl
+  curl -fsSL https://deb.nodesource.com/setup_lts.x | sudo -E bash -
+  sudo apt install -y nodejs
+  ```
+
+*(Optional — Isolated Node Environment with `nvm`)*: If you prefer managing an isolated Node version per project:
+```bash
+nvm install 22
+nvm use 22
+```
+
+Verify your environment is ready:
+```bash
+node --version   # Must be v18.0.0 or higher
+npm --version
+git --version
+```
+
+### Step 2: Clone or Open the Project
 
 ```bash
 git clone https://github.com/<your-username>/<repo-name>.git
 cd "<repo-name>"
 ```
 
-If you already have the project folder locally, open a terminal (PowerShell, Command Prompt, Bash, or VS Code Terminal) inside the project root directory.
+*(If you already have the folder locally, open your terminal inside the project root directory.)*
 
-### Step 2: Verify Prerequisites
+### Step 3: Initialize Dependencies (No Installs Needed)
 
-```bash
-node --version      # Should print v18.0.0 or higher
-python --version    # Optional — used to serve the web app (use python3 on macOS/Linux)
-```
+PathWise has **zero** third-party packages, so `npm install` is **not required** (if you run it anyway, it completes cleanly without installing anything).
 
-### Step 3: Run Syntax Checks (Optional)
+### Step 4: Run the Project in a Single Command
 
-Verify all JavaScript ES modules parse cleanly:
+Choose whichever command fits what you need:
 
 ```bash
-npm run check
+# Option 1: Launch the web app + auto-open browser
+npm start
+
+# Option 2: Run syntax checks + tests + benchmark + launch the web app
+npm run start:all
+
+# Option 3: Start the server without auto-opening a browser tab
+npm run serve
 ```
 
-### Step 4: Run the Unit & Optimality Tests (Optional)
-
-Confirm Min-Heap behavior, heuristic admissibility, A\* vs Dijkstra optimality equivalence, live constraints, and Pareto non-dominance:
-
-```bash
-npm test
-```
-
-### Step 5: Run the CLI Benchmark (Optional)
-
-Compare Dijkstra and A\* across synthetic `6×6` to `18×18` urban grids:
-
-```bash
-npm run bench
-```
-
-### Step 6: Start the Local Web Server
-
-Because the app uses ES Modules (`<script type="module">`), **do not** double-click `index.html` (`file://` blocks module imports in browsers). Start a local HTTP server instead using **one** of these options:
-
-- **Option A — Python (Recommended)**
-  ```bash
-  # Windows (PowerShell / CMD)
-  python -m http.server 4173
-
-  # macOS / Linux
-  python3 -m http.server 4173
-  ```
-- **Option B — Node.js (`npm run serve`)**
-  ```bash
-  npm run serve
-  ```
-- **Option C — VS Code Live Server**
-  Right-click `index.html` in VS Code and select **Open with Live Server**.
-
-### Step 7: Open the App in Your Browser
-
-Navigate to:
-
+You should see:
 ```text
-http://127.0.0.1:4173
+  PathWise — Intelligent Route Planner
+  Local:   http://127.0.0.1:4173
+  Stop:    Press Ctrl + C
 ```
 
-*(If using VS Code Live Server, it opens automatically — typically at `http://127.0.0.1:5500`.)*
+If port `4173` is already in use, `scripts/start.js` automatically falls back to `4174`, `4175`, etc. You can also choose a custom port:
+- **PowerShell:** `$env:PORT=8080; npm start`
+- **macOS / Linux / Bash:** `PORT=8080 npm start`
 
-### Step 8: Explore the Features
+### Step 5: Optional Standalone Commands
+
+```bash
+npm run check   # Syntax-check all JavaScript ES modules
+npm test        # Run all 11 unit & optimality tests
+npm run bench   # Run Dijkstra vs A* CLI benchmark (6×6 to 18×18 grids)
+```
+
+*Alternative without Node server:* You can also serve the static UI with `python -m http.server 4173` (Windows) / `python3 -m http.server 4173` (macOS/Linux) or the **VS Code Live Server** extension. Do **not** double-click `index.html` directly because browsers block ES Module imports over `file://`.
+
+### Step 6: Explore the App
 
 1. **Route Planner tab**: Pick **Start**, optional **Via**, and **Destination** nodes (or click directly on the map). Switch objectives (**Fastest**, **Shortest**, **Cheapest**, **Eco-Friendly**, **Multi-Criteria**) and vehicle profiles (**Sedan**, **EV**, **Truck**).
 2. **Edit Live Constraints**: Click any **road segment** on the map to adjust its traffic level (`1.0×`–`3.5×`), close/reopen the road, or toggle a toll plaza — the route updates immediately.
@@ -194,9 +221,10 @@ Press `Ctrl + C` in the terminal running the server.
 
 ### Troubleshooting
 
-- **Blank page or CORS/module error**: Make sure you opened `http://127.0.0.1:4173` via a local server rather than `file:///.../index.html`.
-- **Port `4173` already in use**: Start Python on another port, e.g. `python -m http.server 8080`, then open `http://127.0.0.1:8080`.
-- **`python` not found on macOS/Linux**: Use `python3 -m http.server 4173` or `npm run serve`.
+- **`node` or `npm` is not recognized**: Reinstall Node.js LTS from Step 1 and reopen your terminal so `PATH` refreshes.
+- **Blank page or CORS/module error**: Open the app via `http://127.0.0.1:4173` (`npm start`), never by opening `file:///.../index.html`.
+- **Browser didn't open automatically**: Manually copy and open the `Local:` URL printed in the terminal.
+- **Custom port needed**: Use `$env:PORT=8080; npm start` (PowerShell) or `PORT=8080 npm start` (macOS/Linux).
 
 ## Deploying to GitHub Pages
 
